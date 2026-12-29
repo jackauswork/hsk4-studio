@@ -1,0 +1,38 @@
+Build a polished, App-Store-ready mobile app for learning HSK 4 Chinese, using this existing Expo + React Native project (already installed: expo 52, expo-router 4, expo-speech, expo-haptics, react-native-svg, react-native-web). Do not add heavy dependencies; prefer what is installed.
+
+PRODUCT: "HSK 4 Studio" — a complete HSK 4 (四级) course app. Tagline: "All four skills, one calm app."
+
+DATA (put in data/, plain JS modules so it runs offline):
+- data/vocabulary.js — 120 HSK 4 words: {id, hanzi, pinyin, vi, en, pos, hsk:4, example:{zh, pinyin, en}, audioHint}. Real HSK 4 words only, no repeats, spread across the 600-word HSK4 list, ordered by frequency band.
+- data/grammar.js — 24 grammar points: {id, pattern, level, explanation, examples[3], commonMistake, drill:[3 items]}.
+- data/reading.js — 3 reading passages (250-350 characters each) with 5 questions each, options, answer key, and per-question explanation.
+- data/listening.js — 2 listening sets: transcript lines with speaker, pinyin, en; 5 questions each; the app speaks lines with expo-speech (zh-CN) so it works with zero audio files.
+- data/writing.js — 12 guided writing tasks: prompt (HSK4 style), 5 must-use words, model answer, scoring checklist of 4 criteria.
+- data/tests.js — 2 full practice tests, each with sections 听力(10), 阅读(10), 语法(10), 写作(2), and an answer key + band estimate.
+
+SCREENS (expo-router, app/ directory, tabs: Learn, Practice, Test, Progress, Settings):
+1. Home — greeting, today's plan (3 cards), streak, HSK4 progress ring, "Continue" button.
+2. Vocabulary — searchable list with pinyin, tap to open a card; card flips with animation (Animated API), speaks the word with expo-speech, marks known/again, swipe to next.
+3. Flashcards — spaced-repetition session (simple SM-2 lite: intervals 1/3/7/16 days), progress bar, again/good/easy buttons, haptics.
+4. Grammar — list of patterns, detail page with examples, common mistake callout, and a 3-question drill with instant feedback.
+5. Reading — passage view with tap-a-word dictionary popup, then questions with explanations.
+6. Listening — play with expo-speech, show/hide transcript, questions, replay.
+7. Writing — task view, must-use word chips, text area with live character count, "show model answer", self-score checklist.
+8. Tests — timed practice test, section navigation, submit, score screen with per-skill breakdown and band estimate.
+9. Progress — streak calendar, words known vs total, per-skill accuracy bars, weakest-10 words list.
+10. Settings — daily goal, hanzi size, tone colours on/off, reset progress, about.
+
+QUALITY BAR (this must look like a paid app):
+- One design system in theme/theme.js: colours (ink #12100E, cream #F7F3E8, jade #2F6F5E, gold #C9A227, clay #B4553C), spacing scale, radii, 4 type sizes, shadows.
+- Every screen has real content, empty states, and loading-free instant render.
+- Animations: card flip, screen fade-in on mount, button press scale, progress ring animation, list item stagger (Animated, useNativeDriver where possible). Respect Reduce Motion if available.
+- Components in components/: PrimaryButton, Card, Chip, ProgressRing (react-native-svg), StatBar, WordCard, ScreenHeader.
+- TypeScript is not required; use plain JS with clear module structure.
+- No placeholder text: all copy is real teaching content in English with Chinese examples.
+- Accessibility: accessibilityLabel on interactive elements, min 44pt touch targets.
+
+DELIVERABLES
+1. All files above, plus app.json configured with name "HSK 4 Studio", slug hsk4-studio, scheme hsk4, ios.bundleIdentifier com.cucu.hsk4studio, android.package com.cucu.hsk4studio, version 1.0.0, and a splash + icon config.
+2. a metro/babel setup that works (babel.config.js with babel-preset-expo and expo-router plugin).
+3. README.md with: what it is, screens list, how to run (`npm start`, `npm run web`), how to build for stores (EAS), data provenance note, and a 10-row QA checklist table.
+4. Finally run `npx expo export --platform web --output-dir dist` (set CI=1) and confirm it builds. If it fails, fix and rerun until it passes. Print "EXPORT OK" when done.

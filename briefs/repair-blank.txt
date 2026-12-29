@@ -1,0 +1,14 @@
+The web export builds but crashes at runtime with a blank screen. Verified in the browser console:
+
+  Uncaught TypeError: Cannot read properties of undefined (reading 'config')
+  at dist/_expo/static/js/web/entry-*.js
+
+Diagnose and fix it for real. Facts about this machine: `npm` is NOT on PATH inside codex shell but node 22 is; run npm as `node /home/rakazo/opt/node22/bin/npm-cli.js <args>` if needed, and always prefix commands with `export PATH=/home/rakazo/opt/node22/bin:$PATH`. Network to registry.npmjs.org works.
+
+Likely cause: expo-router 4 needs peer packages that are missing from package.json — react-native-safe-area-context, react-native-screens, expo-linking, expo-constants, expo-status-bar. Install the versions expo 52 expects (`npx expo install` equivalents), fix app.json/babel/metro config if needed, then re-export:
+
+  CI=1 node node_modules/expo/bin/cli export --platform web --output-dir dist
+
+Then verify by serving dist (`python3 -m http.server 4180 --directory dist`) and checking that the page renders text. Iterate until the served page shows the app UI with visible text (no blank body, no uncaught TypeError). Do not stop at "build succeeded" — the page must actually render.
+
+Report at the end: the exact packages you added, the final error state, and the first 60 characters of the rendered page text. Print "RENDER OK" when the page really renders.

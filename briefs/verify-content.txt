@@ -1,0 +1,1 @@
+Check the reading data: for passage 1, print each question with its options and confirm the answer index points at the correct option. Fix any question whose answer index is wrong. Print a 3-line summary at the end.

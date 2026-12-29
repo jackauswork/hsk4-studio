@@ -1,0 +1,13 @@
+Two real defects to fix in this Expo Router app. Verify each by looking at the running web export, not by assumption.
+
+DEFECT 1 — route leak. The tab bar shows six tabs; the sixth is labelled "shared". Cause: app/_shared.js is a shared UI module but lives inside app/, so expo-router registers it as a route. Fix: move that module out of app/ (for example to lib/ui.js), update every import that points at './_shared' across app/, and delete app/_shared.js. After the fix the tab bar must show exactly five tabs: Learn, Practice, Test, Progress, Settings.
+
+DEFECT 2 — weak reading questions. In data/reading.js the five questions per passage are built from a fixed array and several are unrelated to their passage (e.g. "Which detail is stated in the passage?" with options about neighbours and shops that do not appear in the text). Rewrite the three passages' questions so each question is answerable ONLY from its own passage, with per-question explanations that quote the relevant phrase. Keep 3 passages x 5 questions.
+
+Then re-export and verify for real:
+  export PATH=/home/rakazo/opt/node22/bin:$PATH
+  CI=1 node node_modules/expo/bin/cli export --platform web --output-dir dist
+Serve it (a SPA server is already running on port 4180 serving dist) and check in a browser that:
+  (a) the rendered tab bar contains exactly the five labels above and no "shared",
+  (b) /reading renders a question whose text matches its passage.
+Print "FIXED OK" with the tab labels you observed and one real question from passage 1.
