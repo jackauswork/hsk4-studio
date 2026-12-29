@@ -1,0 +1,169 @@
+{
+ "base": "http://127.0.0.1:8096/hsk4-studio/",
+ "passed": 27,
+ "failed": 0,
+ "results": [
+  {
+   "id": "route_home",
+   "name": "/ renders real content",
+   "ok": true,
+   "detail": "14611b · HSK 4 STUDIO · ovf 0"
+  },
+  {
+   "id": "route_practice",
+   "name": "/practice renders real content",
+   "ok": true,
+   "detail": "15494b · BUILD A DAILY RHYTHM · ovf 0"
+  },
+  {
+   "id": "route_test",
+   "name": "/test renders real content",
+   "ok": true,
+   "detail": "10449b · FULL-LENGTH PRACTICE · ovf 0"
+  },
+  {
+   "id": "route_progress",
+   "name": "/progress renders real content",
+   "ok": true,
+   "detail": "20963b · YOUR LEARNING RECORD · ovf 0"
+  },
+  {
+   "id": "route_settings",
+   "name": "/settings renders real content",
+   "ok": true,
+   "detail": "13547b · MAKE THE STUDIO YOURS · ovf 0"
+  },
+  {
+   "id": "route_vocabulary",
+   "name": "/vocabulary renders real content",
+   "ok": true,
+   "detail": "110733b · WORD BANK · 128 TERMS · ovf 0"
+  },
+  {
+   "id": "route_flashcards",
+   "name": "/flashcards renders real content",
+   "ok": true,
+   "detail": "12336b · SPACED REPETITION · INTERVAL · ovf 0"
+  },
+  {
+   "id": "route_grammar",
+   "name": "/grammar renders real content",
+   "ok": true,
+   "detail": "24549b · 24 GUIDED PATTERNS · ovf 0"
+  },
+  {
+   "id": "route_reading",
+   "name": "/reading renders real content",
+   "ok": true,
+   "detail": "30939b · READ FOR MEANING · ovf 0"
+  },
+  {
+   "id": "route_listening",
+   "name": "/listening renders real content",
+   "ok": true,
+   "detail": "21468b · LISTEN · REPLAY AS OFTEN AS  · ovf 0"
+  },
+  {
+   "id": "route_writing",
+   "name": "/writing renders real content",
+   "ok": true,
+   "detail": "18279b · 12 GUIDED PROMPTS · ovf 0"
+  },
+  {
+   "id": "home_cta",
+   "name": "Continue leads to the word review",
+   "ok": true,
+   "detail": "/flashcards"
+  },
+  {
+   "id": "card_reveal",
+   "name": "revealing shows pinyin + meaning + example",
+   "ok": true,
+   "detail": "743→825 chars, pinyin=true"
+  },
+  {
+   "id": "card_grade",
+   "name": "grading advances to the next card",
+   "ok": true,
+   "detail": "card 1 → 2"
+  },
+  {
+   "id": "vocab_search",
+   "name": "search narrows the word list",
+   "ok": true,
+   "detail": "128 → 15 words"
+  },
+  {
+   "id": "vocab_detail",
+   "name": "word detail shows pinyin and an example sentence",
+   "ok": true,
+   "detail": "pinyin + example"
+  },
+  {
+   "id": "grammar_content",
+   "name": "grammar screen shows patterns with examples",
+   "ok": true,
+   "detail": "17 markers"
+  },
+  {
+   "id": "reading_content",
+   "name": "reading screen shows a passage and questions",
+   "ok": true,
+   "detail": "1388 chars"
+  },
+  {
+   "id": "listening_play",
+   "name": "listening screen has a working play control",
+   "ok": true,
+   "detail": "clicked"
+  },
+  {
+   "id": "writing_content",
+   "name": "writing screen shows prompt + checklist",
+   "ok": true,
+   "detail": "594 chars"
+  },
+  {
+   "id": "practice_hub",
+   "name": "practice hub offers all skill entries",
+   "ok": true,
+   "detail": "Vocabulary,Flashcards,Grammar,Reading,Listening,Writing"
+  },
+  {
+   "id": "test_content",
+   "name": "mock test screen lists the practice tests",
+   "ok": true,
+   "detail": "389 chars"
+  },
+  {
+   "id": "progress_content",
+   "name": "progress screen shows mastery numbers",
+   "ok": true,
+   "detail": "YOUR LEARNING RECORD Progress Small, reg"
+  },
+  {
+   "id": "settings_toggle",
+   "name": "settings exposes a working control",
+   "ok": true,
+   "detail": "clicked"
+  },
+  {
+   "id": "tab_bar",
+   "name": "tab bar exposes five destinations",
+   "ok": true,
+   "detail": "/hsk4-studio/ /hsk4-studio/practice /hsk4-studio/test /hsk4-studio/progress /hsk4-studio/settings"
+  },
+  {
+   "id": "small_phone_375",
+   "name": "no overflow at 375px wide",
+   "ok": true,
+   "detail": "ovf 0"
+  },
+  {
+   "id": "console_clean",
+   "name": "no console or page errors across every screen",
+   "ok": true,
+   "detail": ""
+  }
+ ]
+}
