@@ -1,0 +1,9 @@
+Real defect, seen in the exported web build at phone width (430px): on the flashcards screen the four grade buttons overflow horizontally. "Easy · 16 days" is cut off at the right edge and the row scrolls sideways. Cause is in app/flashcards.js: four buttons in one row with `flex:1` and long labels.
+
+Fix it so the screen is correct at 320, 390 and 430 CSS pixels wide:
+1. Keep all four grades reachable in one tap each — do not hide them behind a menu.
+2. Shorten what is on the button face to the grade word plus the interval on a second line ("Again" / "1 day"), and keep the full label as accessibilityLabel.
+3. Make the row wrap safely: use `flexDirection:'row'`, `flexWrap:'wrap'`, and give each button a minimum width so two per row on 320px and four on 430px, without horizontal scroll.
+4. Ensure the labels never clip: no fixed width, `textAlign:'center'`, and let the button grow.
+
+Then re-export the web build (`CI=1 node node_modules/expo/bin/cli export --platform web --output-dir dist` after setting PATH) and verify in a real browser at 430x900 that document.scrollingElement.scrollWidth === clientWidth on /flashcards and that all four labels are fully visible. Print the measured scrollWidth and clientWidth. Print "FIXED OK" when the numbers are equal.

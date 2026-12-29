@@ -1,0 +1,8 @@
+Second real defect at phone width, seen in the exported web build: on the bottom tab bar the fifth label "Settings" is clipped at the right edge ("Setting" then a cut "s"). The other four labels fit.
+
+Fix it properly in the tab layout (app/_layout.js):
+1. Give every tab item equal flex and allow the label to shrink: `numberOfLines={1}` off, instead use fontSize 10-11 and `allowFontScaling={false}` is NOT the fix — prefer reducing label size and adding horizontal padding 0.
+2. Ensure the tab bar respects the safe area and that no label is ellipsised at 320, 390 and 430 CSS pixels.
+3. Verify by measuring, in a real browser at 430x900: for each tab label element, `scrollWidth <= clientWidth + 1`, and `document.scrollingElement.scrollWidth === clientWidth`.
+
+Then re-export the web build and print the per-label measurements you observed. Print "TABS OK" when every label fits.
