@@ -1,0 +1,9 @@
+Real content defect, found by running a duplicate check as a verification job: data/vocabulary.js actually contains 128 unique words, but two screens hardcode "120" and the README repeats it.
+
+Fix it so the numbers can never drift again:
+1. Export `vocabulary` length from the data module and render it everywhere the word count appears — app/vocabulary.js ("120 terms"), app/practice.js ("120 useful HSK 4 words"), and the Learn screen if it states a count. No literal 120 anywhere in app/.
+2. Do the same audit for every other hardcoded count in the app: grammar patterns ("24 patterns"), reading passages ("Three short passages"), listening conversations ("Two conversations"), writing prompts ("12 guided prompts"), practice tests. Compare each against the real array length in data/, and if a literal is wrong, fix the literal or derive it from the data. Report a table: label, hardcoded value, actual length, action taken.
+3. Update README.md so the stated counts match reality.
+4. Re-export the web build and print the rendered text of /vocabulary and /practice so the corrected counts are visible in the output.
+
+Print "COUNTS OK" plus the table when done.

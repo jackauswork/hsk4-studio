@@ -1,6 +1,6 @@
 # HSK 4 Studio
 
-**All four skills, one calm app.** HSK 4 Studio is an offline-first Expo and React Native course app for practical Chinese study. It combines a searchable 120-word vocabulary bank, spaced repetition, grammar lessons, reading and listening comprehension, guided writing, and timed practice tests.
+**All four skills, one calm app.** HSK 4 Studio is an offline-first Expo and React Native course app for practical Chinese study. It combines a searchable 128-word vocabulary bank, spaced repetition, grammar lessons, reading and listening comprehension, 12 guided writing prompts, and 2 timed practice tests. It also includes 24 grammar patterns, 3 reading passages, and 2 listening conversations.
 
 ## Screens
 
