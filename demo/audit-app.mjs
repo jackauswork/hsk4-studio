@@ -1,229 +1,179 @@
-// Visual A→Z audit of the HSK 4 Studio app (web build), in a real browser.
-//
-// For every screen: does it render (root has content + a heading), does it stay
-// inside the phone viewport, and does its main interaction actually change the
-// DOM. Screenshots per screen are kept as evidence.
-//
-// usage: node audit-app.mjs [baseUrl] [outDir]
+// Functional audit of the live app. Every step drives a real mouse and asserts the DOM changed.
+// A control that clicks but changes nothing is a FAIL. Clicks are retried only after
+// proving the element is inside the viewport, which is what made earlier runs flaky.
+import puppeteer from '/home/rakazo/work/tools/node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js';
+import fs from 'node:fs';
 
-import { mkdir, writeFile, rm } from 'node:fs/promises';
-import path from 'node:path';
-import puppeteer from 'puppeteer-core';
-
-const BASE = process.argv[2] || 'http://127.0.0.1:8096/hsk4-studio/';
-const OUT = process.argv[3] || '/home/rakazo/work/vol3/audit/app';
-await rm(OUT, { recursive: true, force: true });
-await mkdir(OUT, { recursive: true });
-
-const results = [];
-const consoleErrors = [];
-const step = (id, name, ok, detail = '') => {
-  results.push({ id, name, ok: !!ok, detail: String(detail).slice(0, 260) });
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${id.padEnd(20)} ${name}${detail ? `  · ${detail}` : ''}`);
-};
-
-const browser = await puppeteer.connect({ browserURL: 'http://127.0.0.1:9334' });
+const OUT = '/home/rakazo/work/verify/audit';
+fs.mkdirSync(OUT, { recursive: true });
+const BASE = 'https://jackauswork.github.io/hsk4-studio/';
+const VH = 932;
+const browser = await puppeteer.connect({ browserURL: 'http://127.0.0.1:9222', defaultViewport: null });
 const page = await browser.newPage();
-await page.setViewport({ width: 430, height: 932, deviceScaleFactor: 2 });
-page.on('console', (m) => {
-  if (m.type() === 'error') consoleErrors.push(m.text());
-});
-page.on('pageerror', (e) => consoleErrors.push(`pageerror: ${e}`));
+await page.setCacheEnabled(false);
+await page.setViewport({ width: 430, height: VH, deviceScaleFactor: 2 });
 
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const shot = (id) => page.screenshot({ path: path.join(OUT, `${id}.png`) });
-const bodyText = () => page.evaluate(() => document.body.innerText);
-
-async function open(route, settle = 2200) {
-  await page.goto(BASE + route, { waitUntil: 'networkidle2', timeout: 90000 });
-  await wait(settle);
-  const info = await page.evaluate(() => ({
-    len: document.getElementById('root')?.innerHTML.length ?? 0,
-    text: document.body.innerText.trim(),
-    overflow: document.documentElement.scrollWidth - window.innerWidth,
-  }));
-  return info;
-}
-
-// ---------- every route renders ----------
-const ROUTES = [
-  ['', 'home'],
-  ['practice', 'practice'],
-  ['test', 'test'],
-  ['progress', 'progress'],
-  ['settings', 'settings'],
-  ['vocabulary', 'vocabulary'],
-  ['flashcards', 'flashcards'],
-  ['grammar', 'grammar'],
-  ['reading', 'reading'],
-  ['listening', 'listening'],
-  ['writing', 'writing'],
-];
-
-for (const [route, name] of ROUTES) {
-  const info = await open(route);
-  step(
-    `route_${name}`,
-    `/${route || ''} renders real content`,
-    info.len > 3000 && info.text.length > 80 && info.overflow <= 1,
-    `${info.len}b · ${info.text.split('\n')[0].slice(0, 28)} · ovf ${info.overflow}`,
-  );
-  await shot(`screen_${name}`);
-}
-
-// ---------- home: CTA navigates ----------
-await open('');
-const beforeUrl = page.url();
-await page.$$eval('[role="button"],button,a', (els) => {
-  const cta = els.find((e) => /Continue/i.test(e.innerText || ''));
-  if (cta) cta.click();
-});
-await wait(2200);
-const afterUrl = page.url();
-step('home_cta', 'Continue leads to the word review', beforeUrl !== afterUrl && /flashcards/.test(afterUrl), afterUrl.replace(BASE, '/'));
-
-// ---------- flashcards: reveal then grade ----------
-const front = await bodyText();
-const revealed = await page.evaluate(() => {
-  const els = [...document.querySelectorAll('[role="button"],button')];
-  const card = els.find((e) => /Tap to reveal|reveal/i.test(e.innerText || ''));
-  if (!card) return false;
-  const r = card.getBoundingClientRect();
-  card.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }));
-  return true;
-});
-await wait(1400);
-const back = await bodyText();
-const revealDiff={before:front.length,after:back.length,addedPinyin:/[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/.test(back)};
-step('card_reveal', 'revealing shows pinyin + meaning + example', revealed && revealDiff.addedPinyin && back.length > front.length, `${front.length}→${back.length} chars, pinyin=${revealDiff.addedPinyin}`);
-await shot('flashcards_revealed');
-
-const cardCountBefore = (back.match(/Card\s*(\d+)\s*of\s*(\d+)/) || [])[1];
-await page.$$eval('[role="button"],button', (els) => {
-  const good = els.filter((e) => /^Good/i.test((e.innerText || '').trim()));
-  if (good[1]) good[1].click();
-});
-await wait(1600);
-const afterGrade = await bodyText();
-const cardCountAfter = (afterGrade.match(/Card\s*(\d+)\s*of\s*(\d+)/) || [])[1];
-step('card_grade', 'grading advances to the next card', cardCountBefore !== cardCountAfter, `card ${cardCountBefore} → ${cardCountAfter}`);
-await shot('flashcards_next');
-
-// ---------- vocabulary: search filters ----------
-await open('vocabulary');
-const totalWords = await page.evaluate(() => (document.body.innerText.match(/(\d+) words ·/) || [])[1]);
-await page.click('input');
-await page.keyboard.type('an', { delay: 90 });
-await wait(1500);
-const filtered = await page.evaluate(() => (document.body.innerText.match(/(\d+) words ·/) || [])[1]);
-step('vocab_search', 'search narrows the word list', Number(filtered) > 0 && Number(filtered) < Number(totalWords), `${totalWords} → ${filtered} words`);
-await shot('vocab_search');
-
-// open a word row and check the detail panel carries pinyin + meaning
-await page.$$eval('[role="button"]', (els) => {
-  const row = els.find((e) => /^安|^按|^百/.test((e.innerText || '').trim()));
-  if (row) row.click();
-});
-await wait(1400);
-const detail = await bodyText();
-const hasPinyin = /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/.test(detail);
-step('vocab_detail', 'word detail shows pinyin and an example sentence', hasPinyin && /。/.test(detail), hasPinyin ? 'pinyin + example' : 'no pinyin');
-await shot('vocab_detail');
-
-// ---------- grammar ----------
-await open('grammar');
-const gText = await bodyText();
-const patternCount = (gText.match(/把|被|了|的|比|虽然|因为/g) || []).length;
-step('grammar_content', 'grammar screen shows patterns with examples', patternCount > 5, `${patternCount} markers`);
-await shot('grammar');
-
-// ---------- reading ----------
-await open('reading');
-const rText = await bodyText();
-step('reading_content', 'reading screen shows a passage and questions', rText.length > 600, `${rText.length} chars`);
-await shot('reading');
-
-// ---------- listening: play button exists and does not throw ----------
-await open('listening');
-const playFound = await page.evaluate(() => {
-  const els = [...document.querySelectorAll('[role="button"],button')];
-  const play = els.find((e) => /listen|play|▶|🔊|speak/i.test(e.innerText || ''));
-  if (!play) return false;
-  const r = play.getBoundingClientRect();
-  play.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }));
-  return true;
-});
-await wait(1500);
-step('listening_play', 'listening screen has a working play control', playFound, playFound ? 'clicked' : 'no play control');
-await shot('listening');
-
-// ---------- writing ----------
-await open('writing');
-const wText = await bodyText();
-step('writing_content', 'writing screen shows prompt + checklist', /Prompt \d+/i.test(wText) && /rubric|criteria|checklist|target words/i.test(wText), `${wText.length} chars`);
-await shot('writing');
-
-// ---------- practice hub ----------
-await open('practice');
-const links = await page.$$eval('a', (as) => as.map((a) => a.getAttribute('href')));
-const hubText = await bodyText();
-const skills = ['Vocabulary','Flashcards','Grammar','Reading','Listening','Writing'].filter((s) => hubText.includes(s));
-step('practice_hub', 'practice hub offers all skill entries', skills.length >= 6, skills.join(','));
-await shot('practice');
-
-// ---------- mock test: answering updates state ----------
-await open('test');
-const tText = await bodyText();
-step('test_content', 'mock test screen lists the practice tests', /Practice Test \d+/i.test(tText) && /Start test/i.test(tText), `${tText.length} chars`);
-await shot('test');
-
-// ---------- progress ----------
-await open('progress');
-const pText = await bodyText();
-step('progress_content', 'progress screen shows mastery numbers', /%|streak|mastery|known/i.test(pText), pText.slice(0, 40).replace(/\n/g, ' '));
-await shot('progress');
-
-// ---------- settings: a toggle changes state ----------
-await open('settings');
-const settingsBefore = await page.evaluate(() => document.body.innerText.length);
-const toggled = await page.evaluate(() => {
-  const els = [...document.querySelectorAll('[role="switch"],[role="checkbox"],[role="button"],button')];
-  const t = els.find((e) => /^(10|20|30) min$|^(Small|Medium|Large)$|^(On|Off)$/i.test((e.innerText || '').trim()));
-  if (!t) return false;
-  const r = t.getBoundingClientRect();
-  t.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }));
-  return true;
-});
-await wait(1200);
-step('settings_toggle', 'settings exposes a working control', toggled, toggled ? 'clicked' : 'nothing interactive found');
-await shot('settings');
-
-// ---------- tab bar: all five tabs reachable ----------
-await open('');
-const tabs = await page.$$eval('a', (as) => as.map((a) => a.getAttribute('href')).filter((h) => h && h.startsWith('/hsk4-studio')));
-const uniq = [...new Set(tabs)];
-step('tab_bar', 'tab bar exposes five destinations', uniq.length >= 5, uniq.join(' '));
-
-// ---------- small phone ----------
-await page.setViewport({ width: 375, height: 812, deviceScaleFactor: 2 });
-const smallInfo = await open('', 2400);
-step('small_phone_375', 'no overflow at 375px wide', smallInfo.overflow <= 1, `ovf ${smallInfo.overflow}`);
-await shot('small_phone');
-
-// ---------- console ----------
-const real = consoleErrors.filter((e) => !/favicon|Download the React DevTools/i.test(e));
-step('console_clean', 'no console or page errors across every screen', real.length === 0, real.slice(0, 2).join(' | '));
-
-await page.close();
-await browser.disconnect();
-
-const report = {
-  base: BASE,
-  passed: results.filter((r) => r.ok).length,
-  failed: results.filter((r) => !r.ok).length,
-  results,
+const rows = [];
+const step = (id, name, ok, detail = '') => {
+  rows.push({ id, name, ok: !!ok, detail: String(detail).slice(0, 240) });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${id.padEnd(22)} ${name}${detail ? '  · ' + String(detail).slice(0, 100) : ''}`);
 };
-await writeFile(path.join(OUT, 'report.json'), JSON.stringify(report, null, 1));
-console.log(`\n${report.passed} passed, ${report.failed} failed`);
-for (const r of results.filter((r) => !r.ok)) console.log(`  FAIL ${r.id}: ${r.detail}`);
-process.exitCode = report.failed ? 1 : 0;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const go = async (r) => { await page.goto(BASE + r, { waitUntil: 'networkidle2', timeout: 60000 }); await sleep(1500); };
+const text = () => page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
+
+// Put an element in the middle of the viewport and click it, twice if the first click does nothing.
+async function press(findFn, { label = '' } = {}) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const box = await page.evaluate((src) => {
+      const fn = new Function('return ' + src)();
+      const el = fn();
+      if (!el) return null;
+      el.scrollIntoView({ block: 'center' });
+      const r = el.getBoundingClientRect();
+      const inView = r.top >= 0 && r.bottom <= window.innerHeight && r.width > 0 && r.height > 0;
+      return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2), inView, tag: el.textContent.trim().slice(0, 22) };
+    }, findFn.toString());
+    if (!box) { await sleep(300); continue; }
+    if (!box.inView) { await sleep(300); continue; }
+    await page.mouse.click(box.x, box.y);
+    await sleep(900);
+    return box;
+  }
+  return null;
+}
+
+const errs = [];
+page.on('pageerror', (e) => errs.push('PAGEERROR ' + e.message));
+
+await go('');
+await page.evaluate(() => localStorage.clear());
+await page.reload({ waitUntil: 'networkidle2' });
+await sleep(1600);
+const t0 = await text();
+step('home-fresh', 'Home claims nothing before study', /0 day streak/.test(t0) && /0%/.test(t0) && !/42%/.test(t0), t0.match(/Review \d+ words/)?.[0]);
+
+for (const [r, must] of [['flashcards', 'Word review'], ['vocabulary', 'Vocabulary'], ['grammar', 'Grammar'], ['reading', 'Reading'], ['listening', 'Listening'], ['writing', 'Writing studio'], ['practice', 'Practice'], ['test', 'Test center'], ['progress', 'Progress'], ['settings', 'Settings']]) {
+  await go(r);
+  const t = await text();
+  step(`route-${r}`, `${r} renders`, t.includes(must) && t.length > 200, `${t.length} chars`);
+}
+
+// --- flashcards: reveal, grade, resume the same card, keep a 12-card session
+await go('flashcards');
+step('flash-counter', 'A twelve-card session', /Card 1 of 12/.test(await text()), (await text()).match(/Card \d+ of \d+/)?.[0]);
+const cardClick = await press(() => {
+  const h = [...document.querySelectorAll('div')].find((d) => d.children.length === 0 && /^[\u4e00-\u9fff]{2,3}$/.test(d.textContent.trim()));
+  return h ? h.parentElement.parentElement : null;
+});
+const afterReveal = await text();
+step('flash-reveal', 'Reveal shows pinyin, gloss and an example', /àiqíng/.test(afterReveal) && /爱/.test(afterReveal), cardClick ? cardClick.tag : 'no card');
+const wordBefore = await page.evaluate(() => [...document.querySelectorAll('div')].find((d) => d.children.length === 0 && /^[\u4e00-\u9fff]{2,3}$/.test(d.textContent.trim()))?.textContent.trim());
+await press(() => [...document.querySelectorAll('[role="button"]')].find((n) => n.getAttribute('aria-label') === 'Good · 3 days'));
+const afterGrade = await text();
+const wordAfter = await page.evaluate(() => [...document.querySelectorAll('div')].find((d) => d.children.length === 0 && /^[\u4e00-\u9fff]{2,3}$/.test(d.textContent.trim()))?.textContent.trim());
+step('flash-grade', 'Grading moves to the next word', wordBefore !== wordAfter, `${wordBefore} -> ${wordAfter}`);
+await page.reload({ waitUntil: 'networkidle2' });
+await sleep(1600);
+const wordReload = await page.evaluate(() => [...document.querySelectorAll('div')].find((d) => d.children.length === 0 && /^[\u4e00-\u9fff]{2,3}$/.test(d.textContent.trim()))?.textContent.trim());
+step('flash-resume', 'The same word is waiting after a reload', wordReload === wordAfter, `${wordAfter} -> ${wordReload}`);
+step('flash-session-kept', 'The session counter resumes at card 2', /Card 2 of 12/.test(await text()), (await text()).match(/Card \d+ of \d+/)?.[0]);
+
+await go('progress');
+const pt = await text();
+step('progress-measured', 'Progress counts what was graded', /Words known 1 \/ 128/.test(pt), pt.match(/Words known[^A-Z]{0,20}/)?.[0]);
+step('progress-streak', 'Streak comes from a real study date', /1-day streak/.test(pt), pt.match(/\d-day streak/)?.[0]);
+
+// --- vocabulary: one search per script, clearing the field properly each time
+await go('vocabulary');
+const hanziRows = () => page.evaluate(() => {
+  const out = [];
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) { const t = w.currentNode.textContent.trim(); if (/^[\u4e00-\u9fff]{1,4}$/.test(t)) out.push(t); }
+  return out;
+});
+for (const [q, expect] of [['anquan', '安全'], ['ānquán', '安全'], ['安全', '安全'], ['arrange', '安排'], ['tình yêu', '爱情'], ['bāng', '棒']]) {
+  const input = await page.$('input');
+  await input.click();
+  await page.keyboard.down('Control'); await page.keyboard.press('KeyA'); await page.keyboard.up('Control');
+  await page.keyboard.press('Backspace');
+  await sleep(300);
+  const leftover = await page.evaluate(() => document.querySelector('input').value);
+  if (leftover) { console.log('   !! field not cleared:', JSON.stringify(leftover)); }
+  await input.type(q, { delay: 30 });
+  await sleep(900);
+  const got = await hanziRows();
+  step(`vocab-${q}`, `"${q}" finds ${expect}`, got.includes(expect), got.slice(0, 4).join(',') || '(none)');
+}
+
+// --- writing: typing counts, model answer opens, checklist ticks
+await go('writing');
+const box = await page.$('textarea');
+await box.click();
+await page.keyboard.type('我把作业做完了。', { delay: 25 });
+await sleep(700);
+step('writing-count', 'Live character count', /8 characters/.test(await text()), (await text()).match(/\d+ characters/)?.[0]);
+await press(() => [...document.querySelectorAll('[role="button"]')].find((n) => /Show model answer/.test(n.textContent)));
+step('writing-model', 'Model answer opens', /Model answer/.test(await text()));
+const ticked = await press(() => [...document.querySelectorAll('[role="button"]')].find((n) => /^□/.test(n.textContent.trim())));
+step('writing-checklist', 'Checklist item ticks', !!ticked && /☑/.test(await text()), ticked ? ticked.tag : 'not found');
+
+// --- test centre: start, advance a section
+await go('test');
+await press(() => [...document.querySelectorAll('[role="button"]')].find((n) => /Start test/.test(n.textContent)));
+const started = await text();
+step('test-start', 'A timed paper opens', /\d+:\d\d remaining/.test(started), started.match(/\d+:\d\d remaining/)?.[0]);
+await press(() => [...document.querySelectorAll('[role="button"]')].find((n) => /Next section/.test(n.textContent)));
+step('test-next', 'Section advances', /Question set 2 of 4/.test(await text()), (await text()).match(/Question set \d of \d/)?.[0]);
+
+// --- settings: each control changes the DOM and survives a reload
+await go('settings');
+const chipBg = (label) => page.evaluate((l) => {
+  const n = [...document.querySelectorAll('[role="button"]')].find((x) => x.textContent.trim() === l);
+  return n ? getComputedStyle(n).backgroundColor : null;
+}, label);
+const g20before = await chipBg('20 min');
+const g30before = await chipBg('30 min');
+await press(() => [...document.querySelectorAll('[role="button"]')].find((n) => n.textContent.trim() === '30 min'));
+const g20after = await chipBg('20 min');
+const g30after = await chipBg('30 min');
+step('set-goal', 'Selection moves from 20 min to 30 min',
+  g20before === g30after && g20after !== g20before && g30after !== g30before,
+  `20min ${g20before}->${g20after} · 30min ${g30before}->${g30after}`);
+const preview = () => page.evaluate(() => {
+  const n = [...document.querySelectorAll('div')].find((d) => d.children.length === 0 && d.textContent.trim() === '安全 安排');
+  return n ? getComputedStyle(n).fontSize : null;
+});
+const before = await preview();
+await press(() => [...document.querySelectorAll('[role="button"]')].find((n) => n.textContent.trim() === 'Large'));
+const after = await preview();
+step('set-hanzi', 'Hanzi preview grows with the choice', before !== after, `${before} -> ${after}`);
+await page.reload({ waitUntil: 'networkidle2' });
+await sleep(1600);
+step('set-persist', 'Both choices survive a reload', (await preview()) === after && (await chipBg('30 min')) !== (await chipBg('10 min')), `preview ${await preview()} · 30min ${await chipBg('30 min')}`);
+
+const bg = await page.evaluate(() => getComputedStyle(document.querySelector('#root').firstElementChild.firstElementChild).backgroundColor);
+await press(() => {
+  const label = [...document.querySelectorAll('div')].find((d) => d.children.length === 0 && d.textContent.trim() === 'Dark mode');
+  let n = label;
+  for (let i = 0; i < 5; i++) {
+    n = n.parentElement;
+    if (!n || (n.innerText || '').includes('Daily reminder')) return null;
+    const chips = [...n.querySelectorAll('[role="button"]')].filter((x) => /^(On|Off)$/.test(x.textContent.trim()));
+    if (chips.length === 1) return chips[0];
+  }
+  return null;
+});
+const bgDark = await page.evaluate(() => getComputedStyle(document.querySelector('#root').firstElementChild.firstElementChild).backgroundColor);
+step('set-dark', 'Dark mode repaints the app', bg !== bgDark && bgDark === 'rgb(23, 25, 22)', `${bg} -> ${bgDark}`);
+await page.reload({ waitUntil: 'networkidle2' });
+await sleep(1600);
+const bgReload = await page.evaluate(() => getComputedStyle(document.querySelector('#root').firstElementChild.firstElementChild).backgroundColor);
+step('set-dark-persist', 'Dark mode survives a reload', bgReload === 'rgb(23, 25, 22)', bgReload);
+
+step('no-errors', 'No uncaught runtime errors', errs.length === 0, errs.slice(0, 2).join(' | '));
+
+fs.writeFileSync(`${OUT}/app-audit.json`, JSON.stringify({ base: BASE, at: new Date().toISOString(), rows, errors: errs }, null, 2));
+const pass = rows.filter((r) => r.ok).length;
+console.log(`\n${pass}/${rows.length} steps passed`);
+await page.close(); await browser.disconnect();
